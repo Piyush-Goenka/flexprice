@@ -1014,13 +1014,16 @@ func (s *invoiceService) GetInvoice(ctx context.Context, id string) (*dto.Invoic
 	response := dto.NewInvoiceResponse(inv)
 
 	if inv.InvoiceType == types.InvoiceTypeSubscription {
+		// An abandoned checkout archives its draft subscription; the invoice is still readable without it.
 		subscription, err := subscriptionService.GetSubscription(ctx, *inv.SubscriptionID)
-		if err != nil {
+		if err != nil && !ierr.IsNotFound(err) {
 			return nil, err
 		}
-		response.WithSubscription(subscription)
-		if subscription.Customer != nil {
-			response.WithCustomer(subscription.Customer)
+		if subscription != nil {
+			response.WithSubscription(subscription)
+			if subscription.Customer != nil {
+				response.WithCustomer(subscription.Customer)
+			}
 		}
 	}
 
@@ -2096,6 +2099,18 @@ func (s *invoiceService) ProcessDraftInvoice(ctx context.Context, id string, pay
 	// Recomputing can leave the draft nothing to bill.
 	if inv.InvoiceStatus == types.InvoiceStatusSkipped {
 		return nil
+	}
+
+	// Without auto finalization a subscription invoice stays a draft for the user to finalize.
+	if inv.InvoiceType == types.InvoiceTypeSubscription {
+		settingsSvc := NewSettingsService(s.ServiceParams).(*settingsService)
+		invoiceConfig, err := GetSetting[types.InvoiceConfig](settingsSvc, ctx, types.SettingKeyInvoiceConfig)
+		if err != nil {
+			return err
+		}
+		if !invoiceConfig.AutoFinalize {
+			return nil
+		}
 	}
 
 	// try to finalize the invoice

@@ -111,7 +111,7 @@ func (f *CollectionsDateFilter) validateRange() error {
 
 	if f.To.After(f.From.Add(CollectionsMaxRangeYears)) {
 		return ierr.NewErrorf("range too long").
-			WithHintf("The range between from and to cannot be longer than %d years.", CollectionsMaxRangeYears).
+			WithHintf("The range between from and to cannot be longer than %d days.", int(CollectionsMaxRangeYears.Hours()/24)).
 			Mark(ierr.ErrValidation)
 	}
 
@@ -272,7 +272,7 @@ type InvoiceReminderResponse struct {
 // ReminderEmailStatus is the latest email of an approved reminder; To is who it actually went to.
 type ReminderEmailStatus struct {
 	Status       types.EmailDeliveryStatus `json:"status"`
-	To           string                    `json:"to"`
+	To           []string                  `json:"to"`
 	SentAt       *time.Time                `json:"sent_at,omitempty"`
 	StatusReason string                    `json:"status_reason,omitempty"`
 }

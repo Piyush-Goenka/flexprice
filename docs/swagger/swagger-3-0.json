@@ -2220,6 +2220,66 @@
         "x-codegen-request-body-name": "session"
       }
     },
+    "/checkout/sessions/search": {
+      "post": {
+        "tags": [
+          "Checkout"
+        ],
+        "summary": "Query checkout sessions",
+        "description": "Use when listing checkout sessions, e.g. a customer's sessions. Expand is not supported here; read one session with GET /checkout/sessions/{id}?expand=invoice,payment for its invoice, payment and attempts.",
+        "operationId": "queryCheckoutSession",
+        "requestBody": {
+          "description": "Filter",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/types.CheckoutSessionFilter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCheckoutSessionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errors.ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errors.ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "x-scope": "read",
+        "x-codegen-request-body-name": "filter"
+      }
+    },
     "/checkout/sessions/{id}": {
       "get": {
         "tags": [
@@ -2236,6 +2296,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "expand",
+            "in": "query",
+            "description": "Comma-separated fields to expand: invoice, payment",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2245,6 +2313,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CheckoutSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errors.ErrorResponse"
                 }
               }
             }
@@ -2846,7 +2924,7 @@
           "Collections"
         ],
         "summary": "Update reminder",
-        "description": "Use when you need to approve, hold, skip or reopen (status pending) a reminder, edit its tone, subject or body, or both at once. The request decides: status is pending, approved, held or skipped (omit it to keep the current one); status_reason is required for held and optional for skipped. A tone change rewrites subject and body from that tone's template, then a subject or body in the same request is applied on top. Allowed moves: pending to approved, held or skipped; held to pending, approved or skipped; approved or skipped to pending. Mail can only be edited while pending or held. Where emails are on for the environment, approving queues the email and fails with 400 when the customer has no email address (customer_email is empty) or the tenant has no reply-to email; where emails are off, approving only records the decision.",
+        "description": "Use when you need to approve, hold, skip or reopen (status pending) a reminder, edit its tone, subject or body, or both at once. The request decides: status is pending, approved, held or skipped (omit it to keep the current one); status_reason is required for held and optional for skipped. A tone change rewrites subject and body from that tone's template, then a subject or body in the same request is applied on top. Allowed moves: pending to approved, held or skipped; held to pending, approved or skipped; approved or skipped to pending. Mail can only be edited while pending or held. Where emails are on for the environment, approving queues the email and fails with 400 when the customer has no email address (customer_email is empty and no contact person lists invoice_payment_reminder in email_types) or the tenant has no reply-to email; where emails are off, approving only records the decision.",
         "operationId": "updateReminderDraft",
         "parameters": [
           {
@@ -7404,6 +7482,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "May be accepted; assign event_id before the first request and reuse it on retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errors.ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7507,7 +7595,7 @@
             }
           },
           "400": {
-            "description": "Invalid request",
+            "description": "Invalid request or oversize event; others may be accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -7518,6 +7606,16 @@
           },
           "500": {
             "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errors.ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "May be partly accepted; assign event_id to every event before the first request and reuse those IDs on retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -21020,6 +21118,14 @@
           "email": {
             "type": "string"
           },
+          "email_types": {
+            "maxItems": 10,
+            "type": "array",
+            "description": "email_types are the emails this person receives in place of the customer email, e.g. [\"invoice\"]",
+            "items": {
+              "$ref": "#/components/schemas/types.EmailType"
+            }
+          },
           "first_name": {
             "maxLength": 100,
             "type": "string"
@@ -22588,6 +22694,9 @@
           "checkout_invoice_id": {
             "type": "string"
           },
+          "checkout_payment": {
+            "$ref": "#/components/schemas/PaymentResponse"
+          },
           "checkout_payment_id": {
             "type": "string"
           },
@@ -22623,6 +22732,9 @@
           },
           "idempotency_key": {
             "type": "string"
+          },
+          "invoice": {
+            "$ref": "#/components/schemas/InvoiceResponse"
           },
           "metadata": {
             "$ref": "#/components/schemas/types.Metadata"
@@ -22771,13 +22883,7 @@
             }
           },
           "range": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CollectionsRange"
-              }
-            ],
-            "description": "Range is the date range the board was read with (open columns by due date, paid by paid date); null when none\nwas given, then open columns are unbounded and paid is the last 7 days.",
-            "nullable": true
+            "$ref": "#/components/schemas/CollectionsRange"
           }
         }
       },
@@ -22803,12 +22909,7 @@
             "type": "integer"
           },
           "range": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CollectionsRange"
-              }
-            ],
-            "nullable": true
+            "$ref": "#/components/schemas/CollectionsRange"
           }
         }
       },
@@ -27147,6 +27248,10 @@
               "$ref": "#/components/schemas/CostAnalyticItem"
             }
           },
+          "cost_unavailable_reason": {
+            "type": "string",
+            "description": "CostUnavailableReason is set when cost could not be calculated; cost, margin and ROI are then zero."
+          },
           "currency": {
             "type": "string"
           },
@@ -29015,6 +29120,20 @@
           }
         }
       },
+      "ListCheckoutSessionsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutSessionResponse"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/types.PaginationResponse"
+          }
+        }
+      },
       "ListCostsheetResponse": {
         "type": "object",
         "properties": {
@@ -29150,13 +29269,7 @@
             "type": "integer"
           },
           "range": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CollectionsRange"
-              }
-            ],
-            "description": "Range is the due date range the list and summary were read with; null when none was given.",
-            "nullable": true
+            "$ref": "#/components/schemas/CollectionsRange"
           },
           "summary": {
             "$ref": "#/components/schemas/ReminderSummary"
@@ -29502,6 +29615,9 @@
           "created_by": {
             "type": "string"
           },
+          "error": {
+            "$ref": "#/components/schemas/types.PaymentAttemptError"
+          },
           "error_message": {
             "type": "string"
           },
@@ -29511,11 +29627,14 @@
           "id": {
             "type": "string"
           },
-          "metadata": {
-            "$ref": "#/components/schemas/types.Metadata"
-          },
           "payment_id": {
             "type": "string"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/types.InstrumentDetails"
+          },
+          "payment_status": {
+            "$ref": "#/components/schemas/types.PaymentStatus"
           },
           "tenant_id": {
             "type": "string"
@@ -30499,7 +30618,10 @@
             "type": "string"
           },
           "to": {
-            "type": "string"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -31076,55 +31198,18 @@
           }
         }
       },
-      "SavedBankAccountDetails": {
-        "type": "object",
-        "properties": {
-          "account_type": {
-            "type": "string"
-          },
-          "auth_type": {
-            "type": "string"
-          },
-          "bank": {
-            "type": "string"
-          },
-          "ifsc": {
-            "type": "string"
-          },
-          "last4": {
-            "type": "string"
-          }
-        }
-      },
-      "SavedCardDetails": {
-        "type": "object",
-        "properties": {
-          "brand": {
-            "type": "string"
-          },
-          "exp_month": {
-            "type": "integer"
-          },
-          "exp_year": {
-            "type": "integer"
-          },
-          "last4": {
-            "type": "string"
-          }
-        }
-      },
       "SavedPaymentMethod": {
         "type": "object",
         "properties": {
           "bank_account": {
-            "$ref": "#/components/schemas/SavedBankAccountDetails"
+            "$ref": "#/components/schemas/types.BankDetails"
           },
           "can_auto_charge": {
             "type": "boolean",
             "description": "Capability, not permission: could this be charged with nobody present.\nTrue for any active Chargebee or Stripe card (both vault off-session by\nconstruction); false for a Razorpay token without a mandate."
           },
           "card": {
-            "$ref": "#/components/schemas/SavedCardDetails"
+            "$ref": "#/components/schemas/types.CardDetails"
           },
           "id": {
             "type": "string"
@@ -31149,7 +31234,7 @@
             "$ref": "#/components/schemas/types.PaymentMethodType"
           },
           "upi": {
-            "$ref": "#/components/schemas/SavedUPIDetails"
+            "$ref": "#/components/schemas/types.UPIDetails"
           }
         }
       },
@@ -31175,14 +31260,6 @@
           },
           "status": {
             "$ref": "#/components/schemas/types.RecurringPaymentStatus"
-          }
-        }
-      },
-      "SavedUPIDetails": {
-        "type": "object",
-        "properties": {
-          "vpa": {
-            "type": "string"
           }
         }
       },
@@ -41935,6 +42012,7 @@
           "payment.updated",
           "payment.failed",
           "payment.attempt.failed",
+          "payment.attempt.succeeded",
           "payment.success",
           "payment.pending",
           "refund.created",
@@ -42016,6 +42094,7 @@
           "WebhookEventPaymentUpdated",
           "WebhookEventPaymentFailed",
           "WebhookEventPaymentAttemptFailed",
+          "WebhookEventPaymentAttemptSucceeded",
           "WebhookEventPaymentSuccess",
           "WebhookEventPaymentPending",
           "WebhookEventRefundCreated",
@@ -43186,6 +43265,143 @@
           }
         }
       },
+      "types.BankDetails": {
+        "type": "object",
+        "properties": {
+          "account_type": {
+            "type": "string"
+          },
+          "auth_type": {
+            "type": "string"
+          },
+          "bank": {
+            "type": "string"
+          },
+          "ifsc": {
+            "type": "string"
+          },
+          "last4": {
+            "type": "string"
+          }
+        },
+        "x-speakeasy-name-override": "BankDetails"
+      },
+      "types.CardDetails": {
+        "type": "object",
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "exp_month": {
+            "type": "integer"
+          },
+          "exp_year": {
+            "type": "integer"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "funding": {
+            "type": "string",
+            "description": "credit, debit or prepaid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "last4": {
+            "type": "string"
+          }
+        },
+        "x-speakeasy-name-override": "CardDetails"
+      },
+      "types.CheckoutConfigurationFilter": {
+        "type": "object",
+        "properties": {
+          "subscription_id": {
+            "type": "string"
+          },
+          "wallet_id": {
+            "type": "string"
+          }
+        },
+        "x-speakeasy-name-override": "CheckoutConfigurationFilter"
+      },
+      "types.CheckoutSessionFilter": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/types.CheckoutAction"
+            }
+          },
+          "checkout_invoice_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkout_payment_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkout_statuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/types.CheckoutStatus"
+            }
+          },
+          "configuration": {
+            "$ref": "#/components/schemas/types.CheckoutConfigurationFilter"
+          },
+          "customer_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expand": {
+            "type": "string"
+          },
+          "expires_at_gt": {
+            "type": "string"
+          },
+          "expires_at_lt": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "payment_providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/types.CheckoutPaymentProvider"
+            }
+          },
+          "sort": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/types.Status"
+          }
+        },
+        "x-speakeasy-name-override": "CheckoutSessionFilter"
+      },
       "types.CollectionsColumnKey": {
         "type": "string",
         "enum": [
@@ -43203,6 +43419,36 @@
           "CollectionsColumnPaidThisWeek"
         ],
         "x-speakeasy-name-override": "CollectionsColumnKey"
+      },
+      "types.EmailType": {
+        "type": "string",
+        "enum": [
+          "invoice",
+          "invoice_payment_reminder"
+        ],
+        "x-enum-varnames": [
+          "EmailTypeInvoice",
+          "EmailTypeInvoicePaymentReminder"
+        ],
+        "x-speakeasy-name-override": "EmailType"
+      },
+      "types.InstrumentDetails": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "$ref": "#/components/schemas/types.BankDetails"
+          },
+          "card": {
+            "$ref": "#/components/schemas/types.CardDetails"
+          },
+          "type": {
+            "$ref": "#/components/schemas/types.PaymentAttemptMethod"
+          },
+          "wallet": {
+            "$ref": "#/components/schemas/types.WalletDetails"
+          }
+        },
+        "x-speakeasy-name-override": "InstrumentDetails"
       },
       "types.ListResponse-dto_WalletResponse": {
         "type": "object",
@@ -43225,6 +43471,49 @@
           "type": "string"
         },
         "x-speakeasy-name-override": "Metadata"
+      },
+      "types.PaymentAttemptError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          }
+        },
+        "x-speakeasy-name-override": "PaymentAttemptError"
+      },
+      "types.PaymentAttemptMethod": {
+        "type": "string",
+        "enum": [
+          "CARD",
+          "UPI",
+          "NETBANKING",
+          "WALLET",
+          "EMI",
+          "PAYLATER",
+          "BANK_TRANSFER",
+          "OTHER"
+        ],
+        "x-enum-varnames": [
+          "PaymentAttemptMethodCard",
+          "PaymentAttemptMethodUPI",
+          "PaymentAttemptMethodNetBanking",
+          "PaymentAttemptMethodWallet",
+          "PaymentAttemptMethodEMI",
+          "PaymentAttemptMethodPayLater",
+          "PaymentAttemptMethodBankTransfer",
+          "PaymentAttemptMethodOther"
+        ],
+        "x-speakeasy-name-override": "PaymentAttemptMethod",
+        "x-speakeasy-unknown-values": "allow"
       },
       "types.PaymentTermsType": {
         "type": "string",
@@ -43272,6 +43561,24 @@
           "ReminderToneFinal"
         ],
         "x-speakeasy-name-override": "ReminderTone"
+      },
+      "types.UPIDetails": {
+        "type": "object",
+        "properties": {
+          "vpa": {
+            "type": "string"
+          }
+        },
+        "x-speakeasy-name-override": "UPIDetails"
+      },
+      "types.WalletDetails": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          }
+        },
+        "x-speakeasy-name-override": "WalletDetails"
       },
       "webhookDto.AlertWebhookPayload": {
         "type": "object",
@@ -44001,10 +44308,10 @@
         "type": "object",
         "properties": {
           "bank_account": {
-            "$ref": "#/components/schemas/webhookDto.MandateBankAccount"
+            "$ref": "#/components/schemas/types.BankDetails"
           },
           "card": {
-            "$ref": "#/components/schemas/webhookDto.MandateCard"
+            "$ref": "#/components/schemas/types.CardDetails"
           },
           "currency": {
             "type": "string"
@@ -44041,52 +44348,7 @@
             "$ref": "#/components/schemas/types.PaymentMethodType"
           },
           "upi": {
-            "$ref": "#/components/schemas/webhookDto.MandateUPI"
-          }
-        }
-      },
-      "webhookDto.MandateBankAccount": {
-        "type": "object",
-        "properties": {
-          "account_type": {
-            "type": "string"
-          },
-          "auth_type": {
-            "type": "string"
-          },
-          "bank": {
-            "type": "string"
-          },
-          "ifsc": {
-            "type": "string"
-          },
-          "last4": {
-            "type": "string"
-          }
-        }
-      },
-      "webhookDto.MandateCard": {
-        "type": "object",
-        "properties": {
-          "brand": {
-            "type": "string"
-          },
-          "exp_month": {
-            "type": "integer"
-          },
-          "exp_year": {
-            "type": "integer"
-          },
-          "last4": {
-            "type": "string"
-          }
-        }
-      },
-      "webhookDto.MandateUPI": {
-        "type": "object",
-        "properties": {
-          "vpa": {
-            "type": "string"
+            "$ref": "#/components/schemas/types.UPIDetails"
           }
         }
       },
@@ -44186,6 +44448,9 @@
             "type": "string",
             "format": "date-time"
           },
+          "error": {
+            "$ref": "#/components/schemas/types.PaymentAttemptError"
+          },
           "error_message": {
             "type": "string"
           },
@@ -44197,6 +44462,12 @@
           },
           "metadata": {
             "$ref": "#/components/schemas/types.Metadata"
+          },
+          "payment_method": {
+            "$ref": "#/components/schemas/types.InstrumentDetails"
+          },
+          "payment_status": {
+            "$ref": "#/components/schemas/types.PaymentStatus"
           }
         }
       },
